@@ -1,0 +1,528 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: #0d1117;
+  color: #dfe3e8;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ------------------------------- menu ------------------------------- */
+.menu-screen {
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 16px 64px;
+  background:
+    radial-gradient(1200px 500px at 50% -100px, #1c2a1c 0%, transparent 60%),
+    radial-gradient(900px 400px at 50% 110%, #1a2432 0%, transparent 60%),
+    #0d1117;
+}
+
+.game-title {
+  font-size: 56px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  margin-bottom: 4px;
+  background: linear-gradient(180deg, #ffe9a8 0%, #ffb84d 45%, #ff7a3c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 4px 24px rgba(255, 150, 60, 0.25);
+}
+
+.game-subtitle {
+  color: #9aa2ae;
+  margin-bottom: 28px;
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 340px));
+  gap: 16px;
+  width: 100%;
+  max-width: 1180px;
+  justify-content: center;
+}
+
+.panel {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  padding: 18px;
+  backdrop-filter: blur(6px);
+}
+
+.panel h2 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: #ffb84d;
+  margin-bottom: 14px;
+}
+
+.option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.option-row label {
+  color: #b6bdc7;
+}
+
+.seg {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.seg button {
+  background: #1a212b;
+  color: #b6bdc7;
+  border: 1px solid #2c3540;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 13px;
+  transition: all 0.12s;
+}
+
+.seg button:hover {
+  border-color: #ffb84d;
+  color: #fff;
+}
+
+.seg button.active {
+  background: #ffb84d;
+  border-color: #ffb84d;
+  color: #1a1408;
+  font-weight: 700;
+}
+
+.seg button.team-btn.active {
+  background: var(--team-color);
+  border-color: var(--team-color);
+  color: #10131a;
+  font-weight: 700;
+}
+
+.name-input {
+  background: #1a212b;
+  border: 1px solid #2c3540;
+  color: #fff;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 14px;
+  width: 140px;
+}
+
+.start-button {
+  margin-top: 30px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  padding: 16px 64px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(180deg, #ffd24d, #ff8a3c);
+  color: #241300;
+  box-shadow: 0 6px 30px rgba(255, 150, 60, 0.35);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.start-button:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 10px 40px rgba(255, 150, 60, 0.5);
+}
+
+.keys-help {
+  margin-top: 26px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 8px 32px;
+  max-width: 900px;
+  font-size: 13px;
+  color: #9aa2ae;
+}
+
+.keys-help b {
+  color: #dfe3e8;
+  font-family: monospace;
+  background: #1a212b;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid #2c3540;
+}
+
+.credits-line {
+  margin-top: 22px;
+  font-size: 12px;
+  color: #5a636e;
+}
+
+/* ------------------------------ game hud ---------------------------- */
+.game-root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.game-canvas-holder {
+  position: absolute;
+  inset: 0;
+}
+
+.game-canvas-holder canvas {
+  display: block;
+}
+
+.hud-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+.hud-corner {
+  position: absolute;
+  bottom: 14px;
+  width: 300px;
+  background: rgba(10, 14, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.hp-bar {
+  height: 14px;
+  border-radius: 5px;
+  background: #22262c;
+  overflow: hidden;
+  margin: 6px 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.hp-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.15s;
+}
+
+.hud-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #b6bdc7;
+  margin-top: 4px;
+}
+
+.hud-row b {
+  color: #fff;
+}
+
+.cow-carrier-badge {
+  margin-top: 6px;
+  background: #ffd24d;
+  color: #241300;
+  font-weight: 800;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 3px 8px;
+  display: inline-block;
+  animation: pulse 0.8s infinite alternate;
+}
+
+@keyframes pulse {
+  from { opacity: 0.75; }
+  to { opacity: 1; }
+}
+
+.score-strip {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.score-chip {
+  background: rgba(10, 14, 18, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  padding: 5px 14px;
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.team-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.timer-chip {
+  font-family: monospace;
+  color: #ffd24d;
+}
+
+.feed {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  font-size: 13px;
+  max-width: 340px;
+}
+
+.feed div {
+  margin-bottom: 3px;
+  text-shadow: 0 1px 3px #000;
+  animation: feedin 0.18s ease-out;
+}
+
+@keyframes feedin {
+  from { transform: translateX(-8px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.center-msgs {
+  position: absolute;
+  top: 22%;
+  width: 100%;
+  text-align: center;
+  pointer-events: none;
+}
+
+.center-msg {
+  margin-bottom: 10px;
+  animation: centerin 0.2s ease-out;
+}
+
+.center-msg .big {
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-shadow: 0 2px 12px #000;
+}
+
+.center-msg .sub {
+  font-size: 15px;
+  color: #cfd6de;
+  text-shadow: 0 1px 4px #000;
+}
+
+@keyframes centerin {
+  from { transform: scale(0.85); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.countdown {
+  position: absolute;
+  top: 35%;
+  width: 100%;
+  text-align: center;
+  font-size: 110px;
+  font-weight: 900;
+  color: #ffd24d;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.7);
+}
+
+.respawn-overlay {
+  position: absolute;
+  top: 42%;
+  width: 100%;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 700;
+  color: #ff8a8a;
+  text-shadow: 0 2px 10px #000;
+}
+
+.cow-status {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 13px;
+  text-align: right;
+}
+
+.cow-status .cow-line {
+  background: rgba(10, 14, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 4px 10px;
+  margin-bottom: 5px;
+}
+
+.command-menu {
+  position: absolute;
+  bottom: 90px;
+  width: 320px;
+  background: rgba(10, 14, 18, 0.92);
+  border: 1px solid #ffb84d;
+  border-radius: 12px;
+  padding: 14px;
+  pointer-events: auto;
+}
+
+.command-menu h3 {
+  color: #ffb84d;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.command-menu .bot-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  margin-bottom: 3px;
+  background: #161d26;
+}
+
+.command-menu .bot-line button {
+  background: #1a212b;
+  border: 1px solid #2c3540;
+  color: #b6bdc7;
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 11px;
+  margin-left: 4px;
+}
+
+.command-menu .bot-line button:hover {
+  border-color: #ffb84d;
+  color: #fff;
+}
+
+.command-menu .hint {
+  margin-top: 10px;
+  font-size: 11px;
+  color: #77808c;
+}
+
+.win-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 10, 14, 0.75);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  backdrop-filter: blur(3px);
+}
+
+.win-overlay .win-title {
+  font-size: 52px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  text-shadow: 0 4px 30px #000;
+  margin-bottom: 8px;
+}
+
+.win-overlay .win-sub {
+  color: #b6bdc7;
+  margin-bottom: 26px;
+}
+
+.scoreboard {
+  background: rgba(10, 14, 18, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 18px 26px;
+  margin-bottom: 26px;
+  font-size: 14px;
+  min-width: 480px;
+}
+
+.scoreboard table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.scoreboard th {
+  text-align: left;
+  color: #77808c;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding: 4px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.scoreboard td {
+  padding: 5px 10px;
+}
+
+.win-buttons {
+  display: flex;
+  gap: 14px;
+}
+
+.big-btn {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  padding: 12px 34px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(180deg, #ffd24d, #ff8a3c);
+  color: #241300;
+}
+
+.big-btn.secondary {
+  background: #1a212b;
+  color: #dfe3e8;
+  border: 1px solid #2c3540;
+}
+
+.mute-btn {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  background: rgba(10, 14, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #dfe3e8;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  pointer-events: auto;
+}
+
+.viewport-divider-label {
+  position: absolute;
+  top: 10px;
+  font-size: 12px;
+  color: #77808c;
+  background: rgba(10, 14, 18, 0.6);
+  padding: 2px 10px;
+  border-radius: 6px;
+}
