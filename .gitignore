@@ -28,6 +28,7 @@ pnpm-debug.log*
 
 # Testing
 /coverage/
+tsconfig.tsbuildinfo
 
 # IDEs and System files
 .vscode/

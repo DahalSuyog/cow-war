@@ -105,7 +105,7 @@ export class GameClient {
     }
     if (steps === 5) this.accumulator = 0; // spiral of death guard
 
-    const alpha = this.accumulator / DT;
+    const alpha = Math.min(1, this.accumulator / DT);
     this.render(alpha, frameDt);
 
     // HUD updates ~15Hz
