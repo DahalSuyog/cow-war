@@ -15,12 +15,174 @@ interface GameViewProps {
 
 const hpColor = (ratio: number) => (ratio > 0.5 ? '#6ddf6d' : ratio > 0.25 ? '#ffd24d' : '#ff5a5a');
 
+interface IndicatorDot {
+  id: string;
+  x: number;
+  y: number;
+  angle: number;
+  color: string;
+  alpha: number;
+}
+
+function edgeIntersection(
+  sx: number,
+  sy: number,
+  w: number,
+  h: number,
+  margin: number,
+): { x: number; y: number; angle: number } | null {
+  const dx = sx - w / 2;
+  const dy = sy - h / 2;
+  if (dx === 0 && dy === 0) return null;
+  const halfW = w / 2 - margin;
+  const halfH = h / 2 - margin;
+  const tX = dx === 0 ? Infinity : halfW / Math.abs(dx);
+  const tY = dy === 0 ? Infinity : halfH / Math.abs(dy);
+  const t = Math.min(tX, tY);
+  if (t >= 1) return null;
+  return {
+    x: w / 2 + dx * t,
+    y: h / 2 + dy * t,
+    angle: Math.atan2(dy, dx),
+  };
+}
+
+function computeIndicators(
+  hud: HudState,
+  viewportIndex: number,
+  viewW: number,
+  viewH: number,
+): IndicatorDot[] {
+  const cam = hud.cameras[viewportIndex];
+  if (!cam || hud.mapWidth <= 0 || hud.mapHeight <= 0) return [];
+  const humanV = hud.vehicles.find((v) => v.playerId === hud.humans[viewportIndex]);
+  if (!humanV) return [];
+  const humanTeam = humanV.team;
+  const dots: IndicatorDot[] = [];
+
+  for (const v of hud.vehicles) {
+    if (!v.alive || v.id === humanV.id) continue;
+    const sx = (v.x - cam.x) * cam.zoom + viewW / 2;
+    const sy = (v.y - cam.y) * cam.zoom + viewH / 2;
+    const edge = edgeIntersection(sx, sy, viewW, viewH, 28);
+    if (!edge) continue;
+    const isEnemy = v.team !== humanTeam;
+    dots.push({
+      id: `v-${v.id}`,
+      x: edge.x,
+      y: edge.y,
+      angle: edge.angle,
+      color: hud.teams[v.team]?.color ?? '#fff',
+      alpha: isEnemy ? 1 : 0.55,
+    });
+  }
+
+  for (const c of hud.cows) {
+    if (c.state === 'carried' && humanV.carryingCow === c.id) continue;
+    const sx = (c.x - cam.x) * cam.zoom + viewW / 2;
+    const sy = (c.y - cam.y) * cam.zoom + viewH / 2;
+    const edge = edgeIntersection(sx, sy, viewW, viewH, 28);
+    if (!edge) continue;
+    dots.push({
+      id: `c-${c.id}`,
+      x: edge.x,
+      y: edge.y,
+      angle: edge.angle,
+      color: '#ffffff',
+      alpha: 1,
+    });
+  }
+
+  return dots;
+}
+
+function Indicators({
+  hud,
+  viewportIndex,
+  viewW,
+  viewH,
+  left,
+}: {
+  hud: HudState;
+  viewportIndex: number;
+  viewW: number;
+  viewH: number;
+  left: number;
+}) {
+  const dots = computeIndicators(hud, viewportIndex, viewW, viewH);
+  return (
+    <div className="indicator-layer" style={{ left, width: viewW, height: viewH }}>
+      {dots.map((d) => (
+        <div
+          key={d.id}
+          className="indicator-arrow"
+          style={{
+            left: d.x,
+            top: d.y,
+            transform: `translate(-50%, -50%) rotate(${d.angle}rad)`,
+            color: d.color,
+            opacity: d.alpha,
+          }}
+        >
+          ▲
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Minimap({ hud }: { hud: HudState }) {
+  if (hud.mapWidth <= 0 || hud.mapHeight <= 0) return null;
+  return (
+    <div className="minimap">
+      {hud.minimap && <img src={hud.minimap} alt="" draggable={false} />}
+      {hud.vehicles
+        .filter((v) => v.alive)
+        .map((v) => (
+          <div
+            key={v.id}
+            className="minimap-dot"
+            style={{
+              left: `${(v.x / hud.mapWidth) * 100}%`,
+              top: `${(v.y / hud.mapHeight) * 100}%`,
+              background: hud.teams[v.team]?.color ?? '#fff',
+            }}
+          />
+        ))}
+      {hud.cows.map((c) => (
+        <div
+          key={c.id}
+          className="minimap-dot cow"
+          style={{
+            left: `${(c.x / hud.mapWidth) * 100}%`,
+            top: `${(c.y / hud.mapHeight) * 100}%`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function GameView({ config, humanPlayerIds, onRestart, onExitToMenu }: GameViewProps) {
   const holderRef = useRef<HTMLDivElement>(null);
   const clientRef = useRef<GameClient | null>(null);
   const [hud, setHud] = useState<HudState | null>(null);
   const [menuFor, setMenuFor] = useState<number | null>(null); // viewport index
   const [muted, setMuted] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  const [dims, setDims] = useState({ w: 1920, h: 1080 });
+
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
+
+  useEffect(() => {
+    const update = () => setDims({ w: window.innerWidth, h: window.innerHeight });
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
 
   useEffect(() => {
     let client: GameClient | null = null;
@@ -30,8 +192,14 @@ export function GameView({ config, humanPlayerIds, onRestart, onExitToMenu }: Ga
       const { GameClient } = await import('@/game/client/GameClient');
       if (cancelled || !holderRef.current) return;
       client = new GameClient(config, humanPlayerIds, {
-        onHud: setHud,
-        onMenuKey: (pi) => setMenuFor((cur) => (cur === pi ? null : pi)),
+        onHud: (h) => {
+          setHud(h);
+          setPaused(h.paused);
+        },
+        onMenuKey: (pi) => {
+          if (pausedRef.current) return; // command menu is disabled while paused
+          setMenuFor((cur) => (cur === pi ? null : pi));
+        },
       });
       clientRef.current = client;
       await client.init(holderRef.current);
@@ -45,7 +213,7 @@ export function GameView({ config, humanPlayerIds, onRestart, onExitToMenu }: Ga
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // keyboard for command menu + mute
+  // keyboard for pause menu + command menu + mute
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'KeyM') {
@@ -54,8 +222,15 @@ export function GameView({ config, humanPlayerIds, onRestart, onExitToMenu }: Ga
           return !m;
         });
       }
-      if (menuFor === null) return;
-      if (e.code === 'Escape') setMenuFor(null);
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        e.preventDefault();
+        setPaused((p) => {
+          const next = !p;
+          clientRef.current?.setPaused(next);
+          return next;
+        });
+        setMenuFor(null); // ESC always prioritizes pause menu
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -140,6 +315,26 @@ export function GameView({ config, humanPlayerIds, onRestart, onExitToMenu }: Ga
             <div className="countdown">{hud.countdownSec > 0 ? hud.countdownSec : 'GO!'}</div>
           )}
 
+          {/* off-screen indicators per viewport */}
+          {hud.humans.map((_, idx) => {
+            const split = hud.humans.length > 1;
+            const viewW = split ? dims.w / 2 : dims.w;
+            const viewH = dims.h;
+            return (
+              <Indicators
+                key={idx}
+                hud={hud}
+                viewportIndex={idx}
+                viewW={viewW}
+                viewH={viewH}
+                left={idx * viewW}
+              />
+            );
+          })}
+
+          {/* minimap */}
+          <Minimap hud={hud} />
+
           {/* per-human corners */}
           {hud.humans.map((pid, idx) => {
             const v = humanVehicle(idx);
@@ -205,6 +400,30 @@ export function GameView({ config, humanPlayerIds, onRestart, onExitToMenu }: Ga
                 ))}
               <div className="hint">
                 Press {menuFor === 0 ? '0' : 'T'} or Esc to close. Orders apply instantly.
+              </div>
+            </div>
+          )}
+
+          {/* pause menu */}
+          {paused && (
+            <div className="win-overlay">
+              <div className="win-title" style={{ color: '#ffd24d' }}>PAUSED</div>
+              <div className="win-buttons">
+                <button
+                  className="big-btn"
+                  onClick={() => {
+                    setPaused(false);
+                    clientRef.current?.setPaused(false);
+                  }}
+                >
+                  RESUME
+                </button>
+                <button className="big-btn" onClick={onRestart}>
+                  RESTART
+                </button>
+                <button className="big-btn secondary" onClick={onExitToMenu}>
+                  QUIT TO MENU
+                </button>
               </div>
             </div>
           )}

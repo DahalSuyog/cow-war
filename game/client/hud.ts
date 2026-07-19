@@ -1,3 +1,4 @@
+import type { Camera } from '../render/GameRenderer';
 import type { CowState, MatchPhase, Role, WeaponId } from '../sim/types';
 
 export interface HudTeam {
@@ -25,6 +26,8 @@ export interface HudVehicle {
   captures: number;
   carryingCow: number;
   respawnIn: number; // seconds
+  x: number;
+  y: number;
   botRole?: Role;
   botOrderedRole?: Role | null;
 }
@@ -34,6 +37,8 @@ export interface HudCow {
   team: number;
   state: CowState;
   carrierName: string | null;
+  x: number;
+  y: number;
 }
 
 export interface FeedItem {
@@ -64,4 +69,13 @@ export interface HudState {
   cows: HudCow[];
   feed: FeedItem[];
   center: CenterMsg[];
+  /** camera for each local human viewport */
+  cameras: Camera[];
+  /** data URL of the minimap image, undefined before init */
+  minimap?: string;
+  /** whether the simulation is currently paused */
+  paused: boolean;
+  /** world bounds in pixels */
+  mapWidth: number;
+  mapHeight: number;
 }

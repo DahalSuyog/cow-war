@@ -11,6 +11,11 @@ import type { CenterMsg, FeedItem, HudState } from './hud';
 
 const css = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
 
+const BASE_ZOOM_1P = 0.6;
+const BASE_ZOOM_2P = 0.5;
+const SPEED_ZOOM_BONUS = 0.12; // up to 12% extra zoom-out at speed
+const MAX_SPEED_ZOOM = 180; // px/s
+
 export interface ClientCallbacks {
   onHud: (hud: HudState) => void;
   onMenuKey: (playerIndex: number) => void;
@@ -40,6 +45,9 @@ export class GameClient {
   private hudTimer = 0;
   private pendingOrders = new Map<number, { botVehicleId: number; role: Role }>();
   private destroyed = false;
+  private paused = false;
+  private cameras: Camera[] = [];
+  private minimapDataUrl?: string;
 
   constructor(config: MatchConfig, humanPlayerIds: number[], callbacks: ClientCallbacks) {
     this.state = createWorld(config);
@@ -70,6 +78,7 @@ export class GameClient {
     container.appendChild(this.app.canvas);
     this.renderer = new GameRenderer(this.app);
     this.renderer.setMap(this.state);
+    this.minimapDataUrl = this.renderer.getMinimapDataUrl();
     this.input.attach();
     this.running = true;
     this.lastTime = performance.now();
@@ -82,6 +91,10 @@ export class GameClient {
 
   setMuted(m: boolean): void {
     this.audio.setMuted(m);
+  }
+
+  setPaused(p: boolean): void {
+    this.paused = p;
   }
 
   get world(): WorldState {
@@ -98,12 +111,14 @@ export class GameClient {
     this.accumulator += frameDt;
 
     let steps = 0;
-    while (this.accumulator >= DT && steps < 5) {
-      this.tick();
-      this.accumulator -= DT;
-      steps++;
+    if (!this.paused) {
+      while (this.accumulator >= DT && steps < 5) {
+        this.tick();
+        this.accumulator -= DT;
+        steps++;
+      }
+      if (steps === 5) this.accumulator = 0; // spiral of death guard
     }
-    if (steps === 5) this.accumulator = 0; // spiral of death guard
 
     const alpha = Math.min(1, this.accumulator / DT);
     this.render(alpha, frameDt);
@@ -254,11 +269,15 @@ export class GameClient {
     const h = app.screen.height;
     const viewW = this.humans.length > 1 ? w / 2 : w;
 
+    const baseZoom = this.humans.length > 1 ? BASE_ZOOM_2P : BASE_ZOOM_1P;
     const cameras: Camera[] = this.humans.map((hu) => {
       const v = this.state.vehicles.find((v) => v.playerId === hu.playerId);
       const pos = v ? v.pos : { x: this.state.map.widthPx / 2, y: this.state.map.heightPx / 2 };
-      return r.cameraFor(pos, this.state.map, viewW, h, 1);
+      const speed = v && v.alive ? Math.hypot(v.vel.x, v.vel.y) : 0;
+      const zoom = baseZoom * (1 - Math.min(speed, MAX_SPEED_ZOOM) / MAX_SPEED_ZOOM * SPEED_ZOOM_BONUS);
+      return r.cameraFor(pos, this.state.map, viewW, h, zoom);
     });
+    this.cameras = cameras;
     r.present(cameras, w, h);
 
     // engine sounds for viewport owners
@@ -308,6 +327,8 @@ export class GameClient {
         captures: v.captures,
         carryingCow: v.carryingCow,
         respawnIn: v.alive ? 0 : Math.max(0, (v.respawnAt - s.tick) / TICK_RATE),
+        x: v.pos.x,
+        y: v.pos.y,
         botRole: v.ai?.role,
         botOrderedRole: v.ai?.orderedRole ?? null,
       })),
@@ -317,9 +338,16 @@ export class GameClient {
         team: c.team,
         state: c.state,
         carrierName: c.carrierId >= 0 ? this.vehicleName(c.carrierId) : null,
+        x: c.pos.x,
+        y: c.pos.y,
       })),
       feed: [...this.feed],
       center: [...this.center],
+      cameras: this.cameras,
+      minimap: this.minimapDataUrl,
+      paused: this.paused,
+      mapWidth: s.map.widthPx,
+      mapHeight: s.map.heightPx,
     };
   }
 

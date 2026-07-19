@@ -1,4 +1,4 @@
-import { Container, Graphics, Matrix, RenderTexture, Sprite, Text, TextStyle, type Application } from 'pixi.js';
+import { Container, Graphics, Matrix, RenderTexture, Sprite, Text, TextStyle, Texture, type Application } from 'pixi.js';
 import type { Vec2 } from '../sim/core/math';
 import { lerp, angleLerp } from '../sim/core/math';
 import type { WorldState } from '../sim/state';
@@ -70,6 +70,7 @@ export class GameRenderer {
   private viewTextures: RenderTexture[] = [];
   private viewSprites: Sprite[] = [];
   private borderGfx = new Graphics();
+  private minimapTexture?: RenderTexture;
 
   constructor(app: Application) {
     this.app = app;
@@ -95,6 +96,24 @@ export class GameRenderer {
       this.textures,
     );
     this.groundLayer.addChild(container);
+    this.createMinimapTexture(state.map);
+  }
+
+  private createMinimapTexture(map: { widthPx: number; heightPx: number }): void {
+    this.minimapTexture?.destroy(true);
+    const width = 200;
+    const height = Math.max(40, Math.round(width * (map.heightPx / map.widthPx)));
+    const rt = RenderTexture.create({ width, height });
+    const m = new Matrix();
+    m.scale(width / map.widthPx, height / map.heightPx);
+    this.app.renderer.render({ container: this.groundLayer, target: rt, transform: m, clear: true });
+    this.minimapTexture = rt;
+  }
+
+  getMinimapDataUrl(): string | undefined {
+    if (!this.minimapTexture) return undefined;
+    const canvas = this.app.renderer.extract.canvas(this.minimapTexture) as HTMLCanvasElement;
+    return canvas.toDataURL('image/png');
   }
 
   /** Called once per sim tick — snapshots entity transforms for interpolation. */
